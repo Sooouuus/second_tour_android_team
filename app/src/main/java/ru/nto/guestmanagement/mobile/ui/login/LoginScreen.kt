@@ -25,6 +25,7 @@ import ru.nto.guestmanagement.mobile.data.ApiResult
 import ru.nto.guestmanagement.mobile.data.RequestsApi
 import ru.nto.guestmanagement.mobile.ui.TestIds
 
+
 /**
  *
  * Экран входа. Реализовать: поле кода, кнопку «Войти», запрос `/api/{code}/auth`,

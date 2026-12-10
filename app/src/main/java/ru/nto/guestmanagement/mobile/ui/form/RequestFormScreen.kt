@@ -34,7 +34,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.ResolverStyle
 import ru.nto.guestmanagement.mobile.ui.TestIds
 import kotlin.coroutines.cancellation.CancellationException
-
+import java.util.concurrent.atomic.AtomicBoolean
 /**
  * Форма новой заявки. Реализовать: поля, клиентскую валидацию (время «сейчас» — `container.timeProvider`),
  * ошибки сервера, защиту от повторной отправки. После успеха вызвать [onCreated].
@@ -54,6 +54,7 @@ fun RequestFormScreen(
     var validFrom by rememberSaveable { mutableStateOf("") }
     var validTo by rememberSaveable { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(false) }
+    val submissionGuard = remember { AtomicBoolean(false) }
     var hasAttemptedSubmit by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val api = remember { RequestsApi(container.httpClient) }
@@ -103,7 +104,7 @@ fun RequestFormScreen(
                 endDateTime.isAfter(startDateTime)
 
     fun submitRequest() {
-        if (isLoading) return
+        if (isLoading || submissionGuard.get()) return
 
         hasAttemptedSubmit = true
         generalError = null
@@ -117,6 +118,7 @@ fun RequestFormScreen(
                     endDateTime.isAfter(startDateTime)
 
         if (!isFormValid || !isTimeValid) return
+        if (!submissionGuard.compareAndSet(false, true)) return
 
         isLoading = true
 
@@ -173,8 +175,9 @@ fun RequestFormScreen(
         } catch (e: Exception) {
             generalError = "Не удалось отправить заявку. Попробуйте ещё раз."
         } finally {
-            isLoading = false
-        }
+                isLoading = false
+                submissionGuard.set(false)
+            }
         }
     }
 
@@ -281,7 +284,6 @@ fun RequestFormScreen(
             value = date,
             onValueChange = {
                 date = it
-                serverErrors = serverErrors - "validFrom" - "validTo"
             },
             label = { Text("Дата (ДД.ММ.ГГГГ)") },
             modifier = Modifier
@@ -302,7 +304,7 @@ fun RequestFormScreen(
             value = validFrom,
             onValueChange = {
                 validFrom = it
-                serverErrors = serverErrors - "validFrom" - "validTo"
+                serverErrors = serverErrors - "validFrom"
             },
             label = { Text("Время начала (ЧЧ:ММ)") },
             modifier = Modifier
@@ -403,7 +405,7 @@ private fun validateFullName(value: String): Boolean {
 }
 
 private fun validatePhone(value: String): Boolean {
-    return Regex("""\+7\d{10}""").matches(value)
+    return Regex("""\+7\d{10}""").matches(value.trim())
 }
 
 private fun validateOrganization(value: String): Boolean {

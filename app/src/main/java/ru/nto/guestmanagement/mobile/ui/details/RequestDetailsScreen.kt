@@ -308,6 +308,7 @@ fun RequestDetailsScreen(
                 }
             }
         }
+
         if (showCancelDialog) {
             AlertDialog(
                 onDismissRequest = {

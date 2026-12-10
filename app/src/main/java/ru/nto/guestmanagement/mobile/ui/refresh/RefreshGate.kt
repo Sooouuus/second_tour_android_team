@@ -34,6 +34,7 @@ class RefreshGate {
         }
 
 
+
         job = newJob
 
         newJob.invokeOnCompletion {
