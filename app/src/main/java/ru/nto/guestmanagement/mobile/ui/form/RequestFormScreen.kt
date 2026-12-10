@@ -83,9 +83,14 @@ fun RequestFormScreen(
     val now = container.timeProvider.now()
     val dateError = hasAttemptedSubmit && parsedDate == null
     val validFromError = hasAttemptedSubmit &&
-            (startDateTime == null || startDateTime.isBefore(now))
+            (parsedStartTime == null ||
+                    (startDateTime != null && startDateTime.isBefore(now)))
+
     val validToError = hasAttemptedSubmit &&
-            (endDateTime == null || startDateTime == null || !endDateTime.isAfter(startDateTime))
+            (parsedEndTime == null ||
+                    (startDateTime != null &&
+                            endDateTime != null &&
+                            !endDateTime.isAfter(startDateTime)))
     val isFormValid =
         validateFullName(fullName) &&
                 validatePhone(phone) &&
@@ -103,7 +108,15 @@ fun RequestFormScreen(
         hasAttemptedSubmit = true
         generalError = null
 
-        if (!isFormValid) return
+        val submitTime = container.timeProvider.now()
+
+        val isTimeValid =
+            startDateTime != null &&
+                    endDateTime != null &&
+                    !startDateTime.isBefore(submitTime) &&
+                    endDateTime.isAfter(startDateTime)
+
+        if (!isFormValid || !isTimeValid) return
 
         isLoading = true
 
@@ -175,8 +188,8 @@ fun RequestFormScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
             .imePadding()
+            .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -289,7 +302,7 @@ fun RequestFormScreen(
             value = validFrom,
             onValueChange = {
                 validFrom = it
-                serverErrors = serverErrors - "validFrom"
+                serverErrors = serverErrors - "validFrom" - "validTo"
             },
             label = { Text("Время начала (ЧЧ:ММ)") },
             modifier = Modifier
@@ -349,7 +362,7 @@ fun RequestFormScreen(
                 .testTag(TestIds.FORM_SUBMIT),
             enabled = !isLoading
         ) {
-            Text("Отправить заявку")
+            Text("Отправить")
         }
 
         TextButton(
@@ -390,7 +403,7 @@ private fun validateFullName(value: String): Boolean {
 }
 
 private fun validatePhone(value: String): Boolean {
-    return Regex("""\+7\d{10}""").matches(value.trim())
+    return Regex("""\+7\d{10}""").matches(value)
 }
 
 private fun validateOrganization(value: String): Boolean {

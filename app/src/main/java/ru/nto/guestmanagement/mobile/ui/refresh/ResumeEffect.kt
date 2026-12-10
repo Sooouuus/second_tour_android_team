@@ -17,6 +17,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.lifecycle.compose.LocalLifecycleOwner
 
+
 /**
  * Вызывает [onResume] при каждом возвращении на экран: первое открытие, возврат из деталей/формы и из фона.
  * Реализовать (например, через `LifecycleResumeEffect`). Сигнатура фиксирована: ею пользуются экраны списка и деталей.

@@ -126,6 +126,7 @@ fun RequestDetailsScreen(
     val cancelRequest: () -> Unit = cancel@{
         if (isCancelling) return@cancel
 
+        cancelError = null
         isCancelling = true
         scope.launch {
 
@@ -195,6 +196,7 @@ fun RequestDetailsScreen(
     ) {
         Button(
             onClick = { loadDetails() },
+            enabled = !isCancelling,
             modifier = Modifier.testTag("details_refresh")
         ) {
             Text("Обновить")
@@ -259,23 +261,25 @@ fun RequestDetailsScreen(
                             modifier = Modifier.testTag("details_cancel_error")
                         )
                     }
-                    Text("Заявка №${item.id}", modifier = Modifier.testTag("details_id"))
-                    Text("ФИО: ${item.fullName}", modifier = Modifier.testTag("details_name"))
-                    Text("Телефон: ${item.phone}", modifier = Modifier.testTag("details_phone"))
+                    Text("${item.id}", modifier = Modifier.testTag("details_id"))
+                    Text("${item.fullName}", modifier = Modifier.testTag("details_name"))
+                    Text("${item.phone}", modifier = Modifier.testTag("details_phone"))
+                    if (!item.organization.isNullOrBlank()) {
+                        Text(
+                            "${item.organization}",
+                            modifier = Modifier.testTag("details_organization")
+                        )
+                    }
                     Text(
-                        "Организация: ${item.organization ?: "Не указана"}",
-                        modifier = Modifier.testTag("details_organization")
-                    )
-                    Text(
-                        "Цель посещения: ${item.purpose}",
+                        "${item.purpose}",
                         modifier = Modifier.testTag("details_purpose")
                     )
                     Text(
-                        "Начало: ${formatDateTime(item.validFrom)}",
+                        "${formatDateTime(item.validFrom)}",
                         modifier = Modifier.testTag("details_valid_from")
                     )
                     Text(
-                        "Окончание: ${formatDateTime(item.validTo)}",
+                        "${formatDateTime(item.validTo)}",
                         modifier = Modifier.testTag("details_valid_to")
                     )
                     StatusLabel(
@@ -283,17 +287,21 @@ fun RequestDetailsScreen(
                         tag = "details_status"
                     )
                     Text(
-                        "Создана: ${formatDateTime(item.createdAt)}",
+                        "${formatDateTime(item.createdAt)}",
                         modifier = Modifier.testTag("details_created_at")
                     )
                     Text(
-                        "Обновлена: ${formatDateTime(item.updatedAt)}",
+                        "${formatDateTime(item.updatedAt)}",
                         modifier = Modifier.testTag("details_updated_at")
                     )
 
-                    if (!item.comment.isNullOrBlank()) {
+                    if (
+                        item.status == RequestStatus.REJECTED &&
+                        !item.comment.isNullOrBlank()
+                    ) {
+                        Text("Комментарий:")
                         Text(
-                            "Комментарий: ${item.comment}",
+                            item.comment.orEmpty(),
                             modifier = Modifier.testTag("details_comment")
                         )
                     }
@@ -319,7 +327,7 @@ fun RequestDetailsScreen(
                         },
                         modifier = Modifier.testTag("details_cancel_confirm")
                     ) {
-                        Text("Да, отменить")
+                        Text("Отменить заявку")
                     }
                 },
                 dismissButton = {
@@ -329,7 +337,7 @@ fun RequestDetailsScreen(
                         },
                         modifier = Modifier.testTag("details_cancel_dismiss")
                     ) {
-                        Text("Нет")
+                        Text("Назад")
                     }
                 }
             )

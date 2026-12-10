@@ -26,6 +26,7 @@ import ru.nto.guestmanagement.mobile.data.RequestsApi
 import ru.nto.guestmanagement.mobile.ui.TestIds
 
 /**
+ *
  * Экран входа. Реализовать: поле кода, кнопку «Войти», запрос `/api/{code}/auth`,
  * сохранение кода в `container.session`, ошибки, сообщение «Сессия завершена» при [sessionExpired].
  * Если код уже сохранён с прошлого запуска — сразу вызвать [onLoggedIn].

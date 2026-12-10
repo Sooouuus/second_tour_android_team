@@ -37,16 +37,34 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.ui.res.colorResource
-import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.ViewModel
+import ru.nto.guestmanagement.mobile.ui.common.containerViewModel
 import ru.nto.guestmanagement.mobile.ui.common.StatusLabel
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 /**
  * Список заявок. Реализовать: фильтры, сортировку (как отдаёт API), пустое состояние, ошибки и «Нет связи»,
  * ручное обновление, перечитывание при возврате на экран, выход.
  * [onSessionExpired] вызывается, когда сервер ответил `401` (код при этом нужно очистить).
  */
+class RequestListViewModel : ViewModel() {
+
+    var requests by mutableStateOf<List<RequestSummary>>(emptyList())
+
+    var selectedStatus by mutableStateOf<RequestStatus?>(null)
+
+    var hasLoaded by mutableStateOf(false)
+
+    var isOffline by mutableStateOf(false)
+
+    var hasData by mutableStateOf(false)
+}
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RequestListScreen(
@@ -56,28 +74,16 @@ fun RequestListScreen(
     onLogout: () -> Unit,
     onSessionExpired: () -> Unit,
 ) {
-    var requests by remember {
-        mutableStateOf<List<RequestSummary>>(emptyList())
-    }
-
-    var selectedStatus by remember {
-        mutableStateOf<RequestStatus?>(null)
+    val state = containerViewModel {
+        RequestListViewModel()
     }
 
     var isLoading by remember {
         mutableStateOf(false)
     }
 
-    var hasLoaded by remember {
-        mutableStateOf(false)
-    }
-
     var error by remember {
         mutableStateOf<String?>(null)
-    }
-
-    var isOffline by remember {
-        mutableStateOf(false)
     }
 
     val scope = rememberCoroutineScope()
@@ -88,10 +94,6 @@ fun RequestListScreen(
 
     val refreshGate = remember {
         RefreshGate()
-    }
-
-    var hasData by remember {
-        mutableStateOf(false)
     }
 
     var loadId by remember { mutableStateOf(0) }
@@ -112,10 +114,10 @@ fun RequestListScreen(
 
                 when (val result = api.list(code, status)) {
                     is ApiResult.Success -> {
-                        requests = result.value
-                        hasData = true
-                        isOffline = false
-                        hasLoaded = true
+                        state.requests = result.value
+                        state.hasData = true
+                        state.isOffline = false
+                        state.hasLoaded = true
                     }
 
                     ApiResult.Unauthorized -> {
@@ -124,10 +126,10 @@ fun RequestListScreen(
                     }
 
                     else -> {
-                        hasLoaded = true
+                        state.hasLoaded = true
 
-                        if (hasData) {
-                            isOffline = true
+                        if (state.hasData) {
+                            state.isOffline = true
                         } else {
                             error = "Не удалось загрузить заявки"
                         }
@@ -141,22 +143,24 @@ fun RequestListScreen(
         }
 }
     ResumeEffect {
-        loadRequests(selectedStatus)
+        loadRequests(state.selectedStatus)
     }
     val changeFilter: (RequestStatus?) -> Unit = { status ->
-        if (selectedStatus != status) {
-            selectedStatus = status
+        if (state.selectedStatus != status) {
+            state.selectedStatus = status
             refreshGate.cancel()
-            requests = emptyList()
-            hasData = false
-            hasLoaded = false
-            isOffline = false
+
+            state.requests = emptyList()
+            state.hasData = false
+            state.hasLoaded = false
+            state.isOffline = false
             error = null
+
             loadRequests(status)
         }
     }
     val refreshRequests: () -> Unit = {
-        loadRequests(selectedStatus)
+        loadRequests(state.selectedStatus)
     }
 
     val logout: () -> Unit = {
@@ -212,35 +216,35 @@ fun RequestListScreen(
 
         FlowRow {
             FilterChip(
-                selected = selectedStatus == null,
+                selected = state.selectedStatus == null,
                 onClick = { changeFilter(null) },
                 label = { Text("Все") },
                 modifier = Modifier.testTag(TestIds.REQUESTS_FILTER_ALL)
             )
 
             FilterChip(
-                selected = selectedStatus == RequestStatus.PENDING,
+                selected = state.selectedStatus == RequestStatus.PENDING,
                 onClick = { changeFilter(RequestStatus.PENDING) },
                 label = { Text("На рассмотрении") },
                 modifier = Modifier.testTag(TestIds.REQUESTS_FILTER_PENDING)
             )
 
             FilterChip(
-                selected = selectedStatus == RequestStatus.APPROVED,
+                selected = state.selectedStatus == RequestStatus.APPROVED,
                 onClick = { changeFilter(RequestStatus.APPROVED) },
                 label = { Text("Одобрены") },
                 modifier = Modifier.testTag(TestIds.REQUESTS_FILTER_APPROVED)
             )
 
             FilterChip(
-                selected = selectedStatus == RequestStatus.REJECTED,
+                selected = state.selectedStatus == RequestStatus.REJECTED,
                 onClick = { changeFilter(RequestStatus.REJECTED) },
                 label = { Text("Отклонены") },
                 modifier = Modifier.testTag(TestIds.REQUESTS_FILTER_REJECTED)
             )
 
             FilterChip(
-                selected = selectedStatus == RequestStatus.CANCELLED,
+                selected = state.selectedStatus == RequestStatus.CANCELLED,
                 onClick = { changeFilter(RequestStatus.CANCELLED) },
                 label = { Text("Отменены") },
                 modifier = Modifier.testTag(TestIds.REQUESTS_FILTER_CANCELLED)
@@ -257,36 +261,48 @@ fun RequestListScreen(
             )
         }
 
-        if (isOffline) {
+        if (state.isOffline) {
             Text(
                 text = "Нет связи",
                 modifier = Modifier.testTag(TestIds.REQUESTS_OFFLINE)
             )
         }
-        if (hasLoaded && requests.isEmpty() && error == null && !isOffline) {
+        if (state.hasLoaded && state.requests.isEmpty() && error == null && !state.isOffline) {
             Text(
                 text = "Заявок нет",
                 modifier = Modifier.testTag(TestIds.REQUESTS_EMPTY)
             )
         }
 
-        if (requests.isNotEmpty()) {
+        if (state.requests.isNotEmpty()) {
             LazyColumn(
                 modifier = Modifier.weight(1f)
             ) {
-                itemsIndexed(requests) { index, request ->
+                itemsIndexed(state.requests) { index, request ->
 
                     val start = LocalDateTime.parse(request.validFrom)
                     val end = LocalDateTime.parse(request.validTo)
 
                     Card(
-                        onClick = {
-                            onOpenDetails(request.id)
-                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 4.dp)
                             .testTag(TestIds.requestsPos(index))
+                            .pointerInput(request.id) {
+                                detectTapGestures(
+                                    onTap = {
+                                        onOpenDetails(request.id)
+                                    }
+                                )
+                            }
+                            .semantics(mergeDescendants = false) {
+                                role = Role.Button
+
+                                onClick(label = "Открыть заявку") {
+                                    onOpenDetails(request.id)
+                                    true
+                                }
+                            }
                     ) {
                         Column(
                             modifier = Modifier.padding(12.dp)

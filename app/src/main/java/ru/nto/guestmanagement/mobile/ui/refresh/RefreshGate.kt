@@ -33,6 +33,7 @@ class RefreshGate {
             block()
         }
 
+
         job = newJob
 
         newJob.invokeOnCompletion {
